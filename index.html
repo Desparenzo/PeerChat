@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
@@ -22,6 +21,7 @@ select{width:100%;background:none;color:inherit;border:0;font:600 17px system-ui
 select option{color:#000}
 .sub{font-size:12px;color:#8a9aa9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-left:4px}
 .ib{width:42px;height:42px;font-size:19px;flex:none}
+#vc{margin-right:28px}
 #msgs{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:10px;display:flex;flex-direction:column;gap:6px}
 .b{max-width:78%;padding:7px 10px;border-radius:12px;word-break:break-word;white-space:pre-wrap}
 .me{align-self:flex-end;background:#2b5278}.ot{align-self:flex-start;background:#182533}
@@ -73,7 +73,6 @@ const fmt=s=>s>1e6?(s/1e6).toFixed(1)+' MB':Math.ceil(s/1e3)+' KB';
 let myName=localStorage.getItem('pc_name'),main,hubP,hubBusy,hubId,cur='g',peers={},pend={},files={},inc={},call=null,H=0,unread=new Set(),hist=[];
 try{hist=JSON.parse(localStorage.getItem('pc_hist')||'[]')}catch(e){}
 const save=()=>{try{localStorage.setItem('pc_hist',JSON.stringify(hist.filter(m=>!m.f).slice(-500)))}catch(e){}};
-
 /* ---------- viewport / keyboard ---------- */
 const vv=window.visualViewport;
 function fit(){const h=vv?vv.height:innerHeight;H=Math.max(H,innerHeight);document.documentElement.style.setProperty('--vh',h+'px');document.body.classList.toggle('kb',h<H-150);const m=$('msgs');m.scrollTop=m.scrollHeight}
@@ -81,93 +80,93 @@ vv&&vv.addEventListener('resize',fit);addEventListener('resize',fit);addEventLis
 
 /* ---------- discovery: claim hub id or join it, retried until connected ---------- */
 async function start(){
- const h=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(CODE)));
- hubId='pc'+[...h].slice(0,16).map(b=>b.toString(16).padStart(2,'0')).join('');
- main=new Peer({config:ICE});
- main.on('open',loop);main.on('connection',setup);main.on('call',onCall);
- main.on('disconnected',()=>{try{main.reconnect()}catch(e){}});
- main.on('error',()=>{});
+const h=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(CODE)));
+hubId='pc'+[...h].slice(0,16).map(b=>b.toString(16).padStart(2,'0')).join('');
+main=new Peer({config:ICE});
+main.on('open',loop);main.on('connection',setup);main.on('call',onCall);
+main.on('disconnected',()=>{try{main.reconnect()}catch(e){}});
+main.on('error',()=>{});
 }
 function loop(){tryHub();if(!Object.keys(peers).length&&hubP)join(0);setTimeout(loop,1000+Math.random()*3000)}
 function tryHub(){
- if(hubP||hubBusy)return;hubBusy=1;
- const p=new Peer(hubId,{config:ICE});
- p.on('open',()=>{hubP=p;hubBusy=0});
- p.on('connection',c=>c.on('open',()=>c.send({t:'list',l:[main.id,...Object.keys(peers)]})));
- p.on('disconnected',()=>{try{p.reconnect()}catch(e){}});
- p.on('close',()=>{if(hubP===p)hubP=null;hubBusy=0});
- p.on('error',e=>{hubBusy=0;if(e.type==='unavailable-id'){p.destroy();if(!Object.keys(peers).length)join()}else if(!p.open)p.destroy()});
+if(hubP||hubBusy)return;hubBusy=1;
+const p=new Peer(hubId,{config:ICE});
+p.on('open',()=>{hubP=p;hubBusy=0});
+p.on('connection',c=>c.on('open',()=>c.send({t:'list',l:[main.id,...Object.keys(peers)]})));
+p.on('disconnected',()=>{try{p.reconnect()}catch(e){}});
+p.on('close',()=>{if(hubP===p)hubP=null;hubBusy=0});
+p.on('error',e=>{hubBusy=0;if(e.type==='unavailable-id'){p.destroy();if(!Object.keys(peers).length)join()}else if(!p.open)p.destroy()});
 }
 function join(){
- const c=main.connect(hubId);
- c.on('data',d=>{if(d.t==='list')d.l.forEach(connect);c.close()});
- setTimeout(()=>{if(!c.open)c.close()},6000);
+const c=main.connect(hubId);
+c.on('data',d=>{if(d.t==='list')d.l.forEach(connect);c.close()});
+setTimeout(()=>{if(!c.open)c.close()},6000);
 }
 function connect(id){if(id===main.id||peers[id]||pend[id])return;pend[id]=1;setup(main.connect(id,{reliable:true}))}
 function setup(c){
- c.on('open',()=>{delete pend[c.peer];if(peers[c.peer]){c.close();return}peers[c.peer]={c,name:'…'};c.send({t:'hi',name:myName});render()});
- c.on('data',d=>onData(c,d));
- const x=()=>{delete pend[c.peer];if(peers[c.peer]&&peers[c.peer].c===c){delete peers[c.peer];render()}};
- c.on('close',x);c.on('error',x);
+c.on('open',()=>{delete pend[c.peer];if(peers[c.peer]){c.close();return}peers[c.peer]={c,name:'…'};c.send({t:'hi',name:myName});render()});
+c.on('data',d=>onData(c,d));
+const x=()=>{delete pend[c.peer];if(peers[c.peer]&&peers[c.peer].c===c){delete peers[c.peer];render()}};
+c.on('close',x);c.on('error',x);
 }
 function onData(c,d){
- const P=peers[c.peer];if(!P||P.c!==c)return;
- if(d.t==='hi'){P.name=d.name||'?';c.send({t:'peers',l:Object.keys(peers).filter(i=>i!==c.peer)});render()}
- else if(d.t==='peers')d.l.forEach(connect);
- else if(d.t==='m')addMsg(d.g?'g':'p:'+P.name,{name:P.name,text:d.text,ts:d.ts});
- else if(d.t==='fm')files[d.id]={m:d,ch:[],got:0};
- else if(d.t==='fc'){const f=files[d.id];if(f){f.ch.push(d.d);f.got+=d.d.byteLength||d.d.size||0;prog('Receiving '+f.m.n,Math.min(1,f.got/f.m.s))}}
- else if(d.t==='fe'){const f=files[d.id];if(!f)return;delete files[d.id];prog();const m=f.m;
-  addMsg(m.g?'g':'p:'+P.name,{name:P.name,ts:m.ts,f:{n:m.n,s:m.s,y:m.y||'',u:URL.createObjectURL(new Blob(f.ch,{type:m.y||''}))}})}
+const P=peers[c.peer];if(!P||P.c!==c)return;
+if(d.t==='hi'){P.name=d.name||'?';c.send({t:'peers',l:Object.keys(peers).filter(i=>i!==c.peer)});render()}
+else if(d.t==='peers')d.l.forEach(connect);
+else if(d.t==='m')addMsg(d.g?'g':'p:'+P.name,{name:P.name,text:d.text,ts:d.ts});
+else if(d.t==='fm')files[d.id]={m:d,ch:[],got:0};
+else if(d.t==='fc'){const f=files[d.id];if(f){f.ch.push(d.d);f.got+=d.d.byteLength||d.d.size||0;prog('Receiving '+f.m.n,Math.min(1,f.got/f.m.s))}}
+else if(d.t==='fe'){const f=files[d.id];if(!f)return;delete files[d.id];prog();const m=f.m;
+addMsg(m.g?'g':'p:'+P.name,{name:P.name,ts:m.ts,f:{n:m.n,s:m.s,y:m.y||'',u:URL.createObjectURL(new Blob(f.ch,{type:m.y||''}))}})}
 }
 
 /* ---------- chat ---------- */
-function prog(l,p){const g=$('pg');if(!l){g.style.display='none';return}g.style.display='block';g.children[0].textContent=l+' '+Math.round(p*100)+'%';g.children[1].firstElementChild.style.width=p*100+'%'}
+function prog(l,p){const g=$('pg');if(!l){g.style.display='none';return}g.style.display='block';g.children[0].textContent=l+' '+Math.round(p100)+'%';g.children[1].firstElementChild.style.width=p*100+'%'}
 const key=()=>cur==='g'?'g':'p:'+(peers[cur]?peers[cur].name:'');
 const targets=()=>cur==='g'?Object.values(peers).map(p=>p.c):(peers[cur]?[peers[cur].c]:[]);
 function render(){
- const ids=Object.keys(peers),n=ids.length;
- $('scan').style.display=n?'none':'flex';$('chat').style.display=n?'flex':'none';
- if(!n)return;
- if(n===1)cur=ids[0];else if(cur!=='g'&&!peers[cur])cur='g';
- showMsgs();
- const s=$('sel');s.innerHTML='';
- const add=(v,t)=>{const k=v==='g'?'g':'p:'+peers[v].name;const o=el('option',0,t+(unread.has(k)?' •':''));o.value=v;s.appendChild(o)};
- if(n>1)add('g','Group chat');ids.forEach(i=>add(i,peers[i].name));
- s.value=cur;
- $('sub').textContent=cur==='g'?[myName,...ids.map(i=>peers[i].name)].join(', ')+' - groupchat':'';
+const ids=Object.keys(peers),n=ids.length;
+$('scan').style.display=n?'none':'flex';$('chat').style.display=n?'flex':'none';
+if(!n)return;
+if(n===1)cur=ids[0];else if(cur!=='g'&&!peers[cur])cur='g';
+showMsgs();
+const s=$('sel');s.innerHTML='';
+const add=(v,t)=>{const k=v==='g'?'g':'p:'+peers[v].name;const o=el('option',0,t+(unread.has(k)?' •':''));o.value=v;s.appendChild(o)};
+if(n>1)add('g','Group chat');ids.forEach(i=>add(i,peers[i].name));
+s.value=cur;
+$('sub').textContent=cur==='g'?[myName,...ids.map(i=>peers[i].name)].join(', ')+' - groupchat':'';
 }
 function showMsgs(){const b=$('msgs'),k=key();unread.delete(k);b.innerHTML='';hist.filter(m=>m.k===k).forEach(m=>b.appendChild(bubble(m)));b.scrollTop=b.scrollHeight}
 function bubble(m){
- const b=el('div','b '+(m.me?'me':'ot'));
- if(!m.me&&m.k==='g')b.appendChild(el('small',0,m.name));
- if(m.f){const f=m.f;
-  if(/^image/.test(f.y)){const i=el('img');i.src=f.u;b.appendChild(i)}
-  else if(/^video/.test(f.y)){const v=el('video');v.src=f.u;v.controls=true;v.playsInline=true;b.appendChild(v)}
-  b.appendChild(el('div',0,f.n+' ('+fmt(f.s)+')'));
-  const r=el('div','fb'),o=el('a',0,'Open'),d=el('a',0,'Download');o.href=d.href=f.u;o.target='_blank';d.download=f.n;r.append(o,d);b.appendChild(r);
- }else b.appendChild(document.createTextNode(m.text));
- return b}
+const b=el('div','b '+(m.me?'me':'ot'));
+if(!m.me&&m.k==='g')b.appendChild(el('small',0,m.name));
+if(m.f){const f=m.f;
+if(/^image/.test(f.y)){const i=el('img');i.src=f.u;b.appendChild(i)}
+else if(/^video/.test(f.y)){const v=el('video');v.src=f.u;v.controls=true;v.playsInline=true;b.appendChild(v)}
+b.appendChild(el('div',0,f.n+' ('+fmt(f.s)+')'));
+const r=el('div','fb'),o=el('a',0,'Open'),d=el('a',0,'Download');o.href=d.href=f.u;o.target='_blank';d.download=f.n;r.append(o,d);b.appendChild(r);
+}else b.appendChild(document.createTextNode(m.text));
+return b}
 function addMsg(k,m){m.k=k;hist.push(m);save();
- if(k===key()){const b=$('msgs');b.appendChild(bubble(m));b.scrollTop=b.scrollHeight}else{unread.add(k);render()}}
+if(k===key()){const b=$('msgs');b.appendChild(bubble(m));b.scrollTop=b.scrollHeight}else{unread.add(k);render()}}
 function sendText(){
- const t=$('inp').value.trim();if(!t)return;
- const m={t:'m',g:cur==='g'?1:0,text:t,ts:Date.now()};
- targets().forEach(c=>{try{c.send(m)}catch(e){}});
- addMsg(key(),{me:1,name:myName,text:t,ts:m.ts});$('inp').value='';$('inp').style.height='';
+const t=$('inp').value.trim();if(!t)return;
+const m={t:'m',g:cur==='g'?1:0,text:t,ts:Date.now()};
+targets().forEach(c=>{try{c.send(m)}catch(e){}});
+addMsg(key(),{me:1,name:myName,text:t,ts:m.ts});$('inp').value='';$('inp').style.height='';
 }
 async function sendFiles(list){
- const T=targets(),g=cur==='g'?1:0,k=key();
- for(const f of list){
-  const id=Math.random().toString(36).slice(2),ts=Date.now(),y=f.type||'';
-  addMsg(k,{me:1,name:myName,ts,f:{n:f.name,s:f.size,y,u:URL.createObjectURL(f)}});
-  T.forEach(c=>c.send({t:'fm',id,n:f.name,s:f.size,y,g,ts}));
-  for(let o=0;o<f.size;o+=65536){
-   const d=await f.slice(o,o+65536).arrayBuffer();prog('Sending '+f.name,Math.min(1,(o+65536)/f.size));
-   for(const c of T){while(c.dataChannel&&c.dataChannel.bufferedAmount>4e6)await sleep(25);try{c.send({t:'fc',id,d})}catch(e){}}
-  }
-  T.forEach(c=>{try{c.send({t:'fe',id})}catch(e){}});prog();
- }}
+const T=targets(),g=cur==='g'?1:0,k=key();
+for(const f of list){
+const id=Math.random().toString(36).slice(2),ts=Date.now(),y=f.type||'';
+addMsg(k,{me:1,name:myName,ts,f:{n:f.name,s:f.size,y,u:URL.createObjectURL(f)}});
+T.forEach(c=>c.send({t:'fm',id,n:f.name,s:f.size,y,g,ts}));
+for(let o=0;o<f.size;o+=65536){
+const d=await f.slice(o,o+65536).arrayBuffer();prog('Sending '+f.name,Math.min(1,(o+65536)/f.size));
+for(const c of T){while(c.dataChannel&&c.dataChannel.bufferedAmount>4e6)await sleep(25);try{c.send({t:'fc',id,d})}catch(e){}}
+}
+T.forEach(c=>{try{c.send({t:'fe',id})}catch(e){}});prog();
+}}
 $('sel').onchange=e=>{cur=e.target.value;render()};
 $('snd').onclick=sendText;
 $('inp').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!/Mobi|Android/i.test(navigator.userAgent)){e.preventDefault();sendText()}});
@@ -180,97 +179,90 @@ $('fi').onchange=e=>{sendFiles([...e.target.files]);e.target.value=''};
 const vc=f=>({facingMode:f,width:{ideal:720},height:{ideal:1280},aspectRatio:{ideal:9/16}});
 async function media(v){try{return await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:v?vc('user'):false})}catch(e){alert('Camera/mic unavailable: '+e.message)}}
 async function startCall(v){
- if(call)return;
- const ids=cur==='g'?Object.keys(peers).slice(0,3):[cur];if(!ids.length)return;
- const s=await media(v);if(!s)return;
- beginCall(Math.random().toString(36).slice(2),v,s,[main.id,...ids]);
- ids.forEach(dial);
+if(call)return;
+const ids=cur==='g'?Object.keys(peers).slice(0,3):[cur];if(!ids.length)return;
+const s=await media(v);if(!s)return;
+beginCall(Math.random().toString(36).slice(2),v,s,[main.id,...ids]);
+ids.forEach(dial);
 }
 function beginCall(gid,video,s,members){
- call={gid,video,stream:s,calls:{},streams:{},members,facing:'user',rec:null};
- $('call').style.display='flex';$('bc').style.display=$('bf').style.display=$('lv').style.display=video?'':'none';
- $('lv').srcObject=s;$('bm').textContent='🎤';$('bc').textContent='📷';$('br').classList.remove('on');
+call={gid,video,stream:s,calls:{},streams:{},members,facing:'user',rec:null};
+$('call').style.display='flex';$('bc').style.display=$('bf').style.display=$('lv').style.display=video?'':'none';
+$('lv').srcObject=s;$('bm').textContent='🎤';$('bc').textContent='📷';$('br').classList.remove('on');
 }
 function dial(id){hook(main.call(id,call.stream,{metadata:{gid:call.gid,video:call.video,members:call.members,from:myName}}),id)}
 function hook(c,id){call.calls[id]=c;c.on('stream',s=>addTile(id,s));const x=()=>dropCall(id);c.on('close',x);c.on('error',x)}
 function answer(c){c.answer(call.stream);hook(c,c.peer)}
 function onCall(c){
- const m=c.metadata||{};
- if(call){if(call.gid===m.gid)answer(c);else c.close();return}
- const I=inc[m.gid]=inc[m.gid]||{calls:[],m};I.calls.push(c);
- c.on('close',()=>{const J=inc[m.gid];if(J){J.calls=J.calls.filter(x=>x!==c);if(!J.calls.length){delete inc[m.gid];$('ring').style.display='none'}}});
- if(I.calls.length===1)ring(m.gid);
+const m=c.metadata||{};
+if(call){if(call.gid===m.gid)answer(c);else c.close();return}
+const I=inc[m.gid]=inc[m.gid]||{calls:[],m};I.calls.push(c);
+c.on('close',()=>{const J=inc[m.gid];if(J){J.calls=J.calls.filter(x=>x!==c);if(!J.calls.length){delete inc[m.gid];$('ring').style.display='none'}}});
+if(I.calls.length===1)ring(m.gid);
 }
 function ring(g){
- const m=inc[g].m;
- $('rt').textContent=m.from+' is '+(m.video?'video':'voice')+' calling'+(m.members.length>2?' (group)':'');
- $('ring').style.display='flex';
- $('ra').onclick=async()=>{
-  $('ring').style.display='none';const I=inc[g];if(!I)return;delete inc[g];
-  const s=await media(m.video);if(!s){I.calls.forEach(c=>c.close());return}
-  beginCall(g,m.video,s,m.members);I.calls.forEach(answer);
-  m.members.forEach(i=>{if(i!==main.id&&!call.calls[i]&&main.id<i&&peers[i])dial(i)});
- };
- $('rd').onclick=()=>{$('ring').style.display='none';const I=inc[g];if(I){delete inc[g];I.calls.forEach(c=>c.close())}};
+const m=inc[g].m;
+$('rt').textContent=m.from+' is '+(m.video?'video':'voice')+' calling'+(m.members.length>2?' (group)':'');
+$('ring').style.display='flex';
+$('ra').onclick=async()=>{
+$('ring').style.display='none';const I=inc[g];if(!I)return;delete inc[g];
+const s=await media(m.video);if(!s){I.calls.forEach(c=>c.close());return}
+beginCall(g,m.video,s,m.members);I.calls.forEach(answer);
+m.members.forEach(i=>{if(i!==main.id&&!call.calls[i]&&main.id<i&&peers[i])dial(i)});
+};
+$('rd').onclick=()=>{$('ring').style.display='none';const I=inc[g];if(I){delete inc[g];I.calls.forEach(c=>c.close())}};
 }
 function addTile(id,s){
- if(!call)return;call.streams[id]=s;
- let t=$('t'+id);
- if(!t){t=el('div','tile');t.id='t'+id;const v=el('video');v.autoplay=v.playsInline=true;t.append(v,el('span','nm',(peers[id]||{}).name||''));$('grid').appendChild(t)}
- t.firstChild.srcObject=s;lay();
+if(!call)return;call.streams[id]=s;
+let t=$('t'+id);
+if(!t){t=el('div','tile');t.id='t'+id;const v=el('video');v.autoplay=v.playsInline=true;t.append(v,el('span','nm',(peers[id]||{}).name||''));$('grid').appendChild(t)}
+t.firstChild.srcObject=s;lay();
 }
 const lay=()=>$('grid').style.setProperty('--n',Math.min(2,Math.max(1,$('grid').children.length)));
 function dropCall(id){
- if(!call)return;delete call.calls[id];delete call.streams[id];
- const t=$('t'+id);t&&t.remove();lay();
- if(!Object.keys(call.calls).length)hang();
+if(!call)return;delete call.calls[id];delete call.streams[id];
+const t=$('t'+id);t&&t.remove();lay();
+if(!Object.keys(call.calls).length)hang();
 }
 function hang(){
- if(!call)return;const c=call;call=null;
- if(c.rec)c.rec.stop();
- Object.values(c.calls).forEach(x=>{try{x.close()}catch(e){}});
- c.stream.getTracks().forEach(t=>t.stop());
- $('call').style.display='none';$('grid').innerHTML='';
+if(!call)return;const c=call;call=null;
+if(c.rec)c.rec.stop();
+Object.values(c.calls).forEach(x=>{try{x.close()}catch(e){}});
+c.stream.getTracks().forEach(t=>t.stop());
+$('call').style.display='none';$('grid').innerHTML='';
 }
-$('vc').onclick=()=>{
- const v=prompt('Choose call type: video or audio','video');
- if(v===null)return;
- const mode=v.trim().toLowerCase();
- if(mode==='video')startCall(true);
- else if(mode==='audio')startCall(false);
- else alert('Please enter video or audio');
-};
+$('vc').onclick=()=>{const video=confirm('Choose call type:\n\nOK = Video call\nCancel = Audio call');startCall(video)};
 $('bh').onclick=hang;
 $('bm').onclick=()=>{const t=call.stream.getAudioTracks(),on=!t[0].enabled;t.forEach(x=>x.enabled=on);$('bm').textContent=on?'🎤':'🔇'};
 $('bc').onclick=()=>{const t=call.stream.getVideoTracks(),on=!t[0].enabled;t.forEach(x=>x.enabled=on);$('bc').textContent=on?'📷':'🚫'};
 $('bf').onclick=async()=>{
- try{
-  const c=call,old=c.stream.getVideoTracks()[0],en=old.enabled;c.facing=c.facing==='user'?'environment':'user';
-  old.stop();
-  const nt=(await navigator.mediaDevices.getUserMedia({video:vc(c.facing)})).getVideoTracks()[0];nt.enabled=en;
-  c.stream.removeTrack(old);c.stream.addTrack(nt);
-  Object.values(c.calls).forEach(x=>{const s=x.peerConnection.getSenders().find(s=>s.track&&s.track.kind==='video');s&&s.replaceTrack(nt)});
-  $('lv').style.transform=c.facing==='user'?'scaleX(-1)':'';
- }catch(e){alert('Cannot switch camera')}
+try{
+const c=call,old=c.stream.getVideoTracks()[0],en=old.enabled;c.facing=c.facing==='user'?'environment':'user';
+old.stop();
+const nt=(await navigator.mediaDevices.getUserMedia({video:vc(c.facing)})).getVideoTracks()[0];nt.enabled=en;
+c.stream.removeTrack(old);c.stream.addTrack(nt);
+Object.values(c.calls).forEach(x=>{const s=x.peerConnection.getSenders().find(s=>s.track&&s.track.kind==='video');s&&s.replaceTrack(nt)});
+$('lv').style.transform=c.facing==='user'?'scaleX(-1)':'';
+}catch(e){alert('Cannot switch camera')}
 };
 $('br').onclick=()=>{
- const c=call;if(c.rec){c.rec.stop();return}
- const ac=new AudioContext(),d=ac.createMediaStreamDestination(),vt=[];
- [c.stream,...Object.values(c.streams)].forEach(s=>{
-  if(s.getAudioTracks().length)ac.createMediaStreamSource(s).connect(d);
-  if(s!==c.stream&&!vt.length&&s.getVideoTracks()[0])vt.push(s.getVideoTracks()[0]);
- });
- const r=new MediaRecorder(new MediaStream([...d.stream.getAudioTracks(),...vt])),ch=[];
- r.ondataavailable=e=>e.data.size&&ch.push(e.data);
- r.onstop=()=>{const a=el('a');a.href=URL.createObjectURL(new Blob(ch,{type:r.mimeType}));a.download='recording-'+Date.now()+'.webm';a.click();ac.close();c.rec=null;$('br').classList.remove('on')};
- r.start();c.rec=r;$('br').classList.add('on');
+const c=call;if(c.rec){c.rec.stop();return}
+const ac=new AudioContext(),d=ac.createMediaStreamDestination(),vt=[];
+[c.stream,...Object.values(c.streams)].forEach(s=>{
+if(s.getAudioTracks().length)ac.createMediaStreamSource(s).connect(d);
+if(s!==c.stream&&!vt.length&&s.getVideoTracks()[0])vt.push(s.getVideoTracks()[0]);
+});
+const r=new MediaRecorder(new MediaStream([...d.stream.getAudioTracks(),...vt])),ch=[];
+r.ondataavailable=e=>e.data.size&&ch.push(e.data);
+r.onstop=()=>{const a=el('a');a.href=URL.createObjectURL(new Blob(ch,{type:r.mimeType}));a.download='recording-'+Date.now()+'.webm';a.click();ac.close();c.rec=null;$('br').classList.remove('on')};
+r.start();c.rec=r;$('br').classList.add('on');
 };
 
 /* ---------- boot ---------- */
 function askName(){
- $('nm').style.display='flex';
- const go=()=>{const v=$('ni').value.trim();if(!v)return;myName=v;localStorage.setItem('pc_name',v);$('nm').style.display='none';start()};
- $('go').onclick=go;$('ni').addEventListener('keydown',e=>{if(e.key==='Enter')go()});
+$('nm').style.display='flex';
+const go=()=>{const v=$('ni').value.trim();if(!v)return;myName=v;localStorage.setItem('pc_name',v);$('nm').style.display='none';start()};
+$('go').onclick=go;$('ni').addEventListener('keydown',e=>{if(e.key==='Enter')go()});
 }
 myName?start():askName();
 </script></body></html>
