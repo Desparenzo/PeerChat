@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
@@ -52,7 +53,7 @@ select option{color:#000}
  <div id="scan"><div class="radar"></div><div>Scanning…</div></div>
  <div id="chat">
   <div class="hd"><div class="t"><select id="sel"></select><div class="sub" id="sub"></div></div>
-   <button class="ib" id="vc">📞</button><button class="ib" id="vv">🎥</button></div>
+   <button class="ib" id="vc">📞</button></div>
   <div id="msgs"></div>
   <div id="pg"><div></div><div class="pbar"><i></i></div></div>
   <div class="cp"><button class="ib" id="att">📎</button><textarea id="inp" rows="1" placeholder="Message"></textarea><button class="ib" id="snd" style="background:#2b7cd3">➤</button></div>
@@ -231,7 +232,15 @@ function hang(){
  c.stream.getTracks().forEach(t=>t.stop());
  $('call').style.display='none';$('grid').innerHTML='';
 }
-$('vc').onclick=()=>startCall(false);$('vv').onclick=()=>startCall(true);$('bh').onclick=hang;
+$('vc').onclick=()=>{
+ const v=prompt('Choose call type: video or audio','video');
+ if(v===null)return;
+ const mode=v.trim().toLowerCase();
+ if(mode==='video')startCall(true);
+ else if(mode==='audio')startCall(false);
+ else alert('Please enter video or audio');
+};
+$('bh').onclick=hang;
 $('bm').onclick=()=>{const t=call.stream.getAudioTracks(),on=!t[0].enabled;t.forEach(x=>x.enabled=on);$('bm').textContent=on?'🎤':'🔇'};
 $('bc').onclick=()=>{const t=call.stream.getVideoTracks(),on=!t[0].enabled;t.forEach(x=>x.enabled=on);$('bc').textContent=on?'📷':'🚫'};
 $('bf').onclick=async()=>{
